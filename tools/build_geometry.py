@@ -20,13 +20,17 @@ f=(out/"district.obj").open("w");f.write("mtllib district.mtl\n")
 import numpy as np
 
 terrain=np.load(out/"terrain.npz")
+xs,ys,z=terrain["x"],terrain["y"],terrain["z"]
 def sample_height(x,y):
-    xs,ys,z=terrain["x"],terrain["y"],terrain["z"]
     i=int(np.clip(np.searchsorted(xs,x)-1,0,len(xs)-2))
     j=int(np.clip(np.searchsorted(ys,y)-1,0,len(ys)-2))
     a=(x-xs[i])/(xs[i+1]-xs[i]); b=(y-ys[j])/(ys[j+1]-ys[j])
     return z[j,i]*(1-a)*(1-b)+z[j,i+1]*a*(1-b)+z[j+1,i]*(1-a)*b+z[j+1,i+1]*a*b
 idx=0; stats=Counter(); current="wall"
+from functools import lru_cache
+sample_height=lru_cache(maxsize=200000)(sample_height)
+import random
+rng=random.Random(42)
 def face(coords):
     global idx
     for x,y,z in coords: f.write(f"v {x:.3f} {z+sample_height(x,y):.3f} {-y:.3f}\n")
@@ -89,6 +93,7 @@ for e in elements:
             for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
                 length=math.dist(a,b)
                 if length<3:continue
+                if h>24 and math.hypot(*p.centroid.coords[0])>500:continue
                 dx,dy=(b[0]-a[0])/length,(b[1]-a[1])/length
                 for k in range(1,int(length/3)+1):
                     d=k*length/(int(length/3)+1)
@@ -104,24 +109,26 @@ for e in elements:
         if kind in ("steps","construction","proposed"):continue
         line=LineString(pts);w=max(.5,num(t.get("width"),widths.get(kind,4)))
         mat("walk" if kind in ("footway","path","cycleway") else "asphalt")
-        for p in polygons(line.buffer(w/2,cap_style=2,join_style=2)):road_surface(p,.28)
+        for p in polygons(line.buffer(w/2,cap_style=2,join_style=2)):road_surface(p,.12)
         stats["road_ways"]+=1
         if kind in ("primary","secondary","tertiary","residential") and t.get("oneway")!="yes" and w>=5:
             mat("marking")
             for d in range(3,int(line.length)-3,9):
                 a=line.interpolate(d);b=line.interpolate(d+3)
-                for q in polygons(LineString([a,b]).buffer(.065,cap_style=2)):road_surface(q,.32)
+                for q in polygons(LineString([a,b]).buffer(.065,cap_style=2)):road_surface(q,.15)
                 stats["markings"]+=1
             if line.length>30 and "driver" not in stats:
                 a=line.interpolate(5);b=line.interpolate(20)
                 (out/"driver.json").write_text(json.dumps({"position":[a.x,a.y,float(sample_height(a.x,a.y))+1.9],"target":[b.x,b.y,float(sample_height(b.x,b.y))+1.9]}))
                 stats["driver"]=1
         for side,sign in [("left",1),("right",-1)]:
-            if t.get("sidewalk") in (side,"both") or t.get("sidewalk:"+side)=="yes":
+            tagged=t.get("sidewalk") in (side,"both") or t.get("sidewalk:"+side)=="yes"
+            inferred=kind in ("primary","secondary","tertiary","residential") and "sidewalk" not in t and "sidewalk:"+side not in t and t.get("sidewalk:both") not in ("no","separate")
+            if tagged or inferred:
                 mat("walk")
                 offset=line.parallel_offset(w/2+.9,side)
-                for p in polygons(offset.buffer(.9,cap_style=2,join_style=2)):road_surface(p,.40)
-                stats["tagged_sidewalks"]+=1
+                for p in polygons(offset.buffer(.9,cap_style=2,join_style=2)):road_surface(p,.24)
+                stats["tagged_sidewalks" if tagged else "inferred_sidewalks"]+=1
 for e in elements:
     if e.get("type")!="node" or e.get("tags",{}).get("natural")!="tree":continue
     x,y=xy(e);mat("bark")
