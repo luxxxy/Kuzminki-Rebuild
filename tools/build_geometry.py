@@ -38,7 +38,7 @@ def face(coords):
     dx,dy=coords[1][0]-x0,coords[1][1]-y0
     length=max(math.hypot(dx,dy),1e-6)
     for x,y,z in coords:
-        u,v=(((x-x0)*dx+(y-y0)*dy)/length,z) if current=="wall" else (x,y)
+        u,v=(((x-x0)*dx+(y-y0)*dy)/length,z) if current.startswith("wall") else (x,y)
         f.write(f"vt {u/4:.6f} {v/4:.6f}\n")
     f.write("f "+" ".join(f"{i}/{i}" for i in range(idx+1,idx+len(coords)+1))+"\n");idx+=len(coords)
 def surface(p,z):
@@ -85,7 +85,7 @@ for e in elements:
         for p in polygons(e["_shape"] if "_shape" in e else Polygon(pts).buffer(0)):
             p=orient(p,sign=1)
             mat("roof");surface(p,h)
-            mat("wall")
+            mat(["wall","wall_beige","wall_gray","wall_brick"][e["id"]%4])
             for ring in [p.exterior,*p.interiors]:
                 for a,b in zip(ring.coords,list(ring.coords)[1:]):
                     face([(*a,base),(*b,base),(*b,h),(*a,h)])
@@ -119,7 +119,7 @@ for e in elements:
                 stats["markings"]+=1
             if line.length>30 and "driver" not in stats:
                 a=line.interpolate(5);b=line.interpolate(20)
-                (out/"driver.json").write_text(json.dumps({"position":[a.x,a.y,float(sample_height(a.x,a.y))+1.9],"target":[b.x,b.y,float(sample_height(b.x,b.y))+1.9]}))
+                (out/"driver.json").write_text(json.dumps({"position":[a.x,a.y,float(sample_height(a.x,a.y))+1.9],"target":[b.x,b.y,float(sample_height(b.x,b.y))+1.9],"osm_way_id":e["id"],"street":t.get("name"),"coordinates":project.transform(a.x+origin[0],a.y+origin[1],direction="INVERSE")}))
                 stats["driver"]=1
         for side,sign in [("left",1),("right",-1)]:
             tagged=t.get("sidewalk") in (side,"both") or t.get("sidewalk:"+side)=="yes"
@@ -169,6 +169,9 @@ with (out/"district.mtl").open("a") as m:
 with (out/"district.mtl").open("a") as m:
     for name,color in [("window",".12 .20 .25"),("bark",".20 .12 .07"),("leaf",".12 .32 .08")]:
         m.write(f"newmtl {name}\nKd {color}\nPr .8\n")
+with (out/"district.mtl").open("a") as m:
+    for name,color in [("wall_beige",".72 .62 .46"),("wall_gray",".53 .55 .57"),("wall_brick",".48 .25 .18")]:
+        m.write(f"newmtl {name}\nKd {color}\nPr .85\nmap_Pr textures/wall_roughness.png\nnorm textures/wall_normal.png\n")
 stats["vertices"]=idx
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
