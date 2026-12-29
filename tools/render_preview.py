@@ -45,3 +45,20 @@ a=array("f",[0])*len(im.pixels);im.pixels.foreach_get(a)
 spread=max(statistics.pstdev(a[c::64]) for c in range(3));report={"rgb_std":spread,"bounds_min":list(lo),"bounds_max":list(hi),"camera":list(cam.location),"clip_end":cam.data.clip_end,"mesh_objects":len(objs)}
 (p/"preview-report.json").write_text(json.dumps(report,indent=2));print(report,flush=True)
 assert spread>0.015,"Blank or nearly uniform render"
+
+driver=p/"driver.json"
+if driver.exists():
+    d=json.loads(driver.read_text())
+    cam.location=Vector(d["position"])
+    cam.rotation_euler=(Vector(d["target"])-cam.location).to_track_quat("-Z","Y").to_euler()
+    cam.data.type="PERSP";cam.data.lens=28;cam.data.clip_start=.05;cam.data.clip_end=3000
+    scene.render.resolution_x=1600;scene.render.resolution_y=900
+    scene.render.filepath=str(p/"driver-preview.png")
+    bpy.ops.render.render(write_still=True)
+    im=bpy.data.images.load(str(p/"driver-preview.png"),check_existing=False)
+    a=array("f",[0])*len(im.pixels);im.pixels.foreach_get(a)
+    spread=max(statistics.pstdev(a[c::64]) for c in range(3))
+    (p/"driver-report.json").write_text(json.dumps({"rgb_std":spread,**d},indent=2))
+    assert spread>.015,"Blank driver render"
+else:
+    raise RuntimeError("No suitable driver road")
