@@ -2,7 +2,8 @@
 import json, math, pathlib, re
 from collections import Counter
 from shapely.geometry import Polygon, LineString
-from shapely.ops import triangulate
+from shapely.ops import triangulate, polygonize, unary_union
+from shapely.geometry.polygon import orient
 from pyproj import Transformer
 src=pathlib.Path("data/kuzminki.osm.json")
 elements=json.loads(src.read_text())["elements"]
@@ -30,18 +31,36 @@ def polygons(p):
         for g in p.geoms: yield from polygons(g)
 def mat(name): f.write("usemtl "+name+"\n")
 widths={"motorway":14,"trunk":12,"primary":10,"secondary":8,"tertiary":7,"residential":5.5,"service":3.5,"footway":1.8,"path":1.5,"cycleway":2}
+used=set()
+for e in elements:
+    tags=e.get("tags",{})
+    if e["type"]!="relation" or not ("building" in tags or "building:part" in tags): continue
+    outer=[]; inner=[]
+    for m in e.get("members",[]):
+        g=m.get("geometry",[])
+        if len(g)<2: continue
+        (inner if m.get("role")=="inner" else outer).append(LineString([xy(v) for v in g]))
+    if not outer: continue
+    shape=unary_union(list(polygonize(unary_union(outer))))
+    if inner: shape=shape.difference(unary_union(list(polygonize(unary_union(inner)))))
+    if shape.is_empty: continue
+    e["_shape"]=shape
+    used.update(m["ref"] for m in e.get("members",[]) if m["type"]=="way")
 for e in elements:
     t=e.get("tags",{});g=e.get("geometry",[])
-    if e["type"]!="way" or len(g)<2: continue
+    if "_shape" not in e and (e["type"]!="way" or len(g)<2 or e["id"] in used): continue
     pts=[xy(v) for v in g]
-    if "building" in t and len(pts)>=4 and pts[0]==pts[-1]:
+    if "_shape" in e or (("building" in t or "building:part" in t) and len(pts)>=4 and pts[0]==pts[-1]):
         h=max(2,num(t.get("height"),num(t.get("building:levels"),5)*3))
-        for p in polygons(Polygon(pts).buffer(0)):
+        base=max(0,num(t.get("min_height"),num(t.get("building:min_level"),0)*3))
+        h=max(h,base+1)
+        for p in polygons(e["_shape"] if "_shape" in e else Polygon(pts).buffer(0)):
+            p=orient(p,sign=1)
             mat("roof");surface(p,h)
             mat("wall")
             for ring in [p.exterior,*p.interiors]:
                 for a,b in zip(ring.coords,list(ring.coords)[1:]):
-                    face([(*a,0),(*b,0),(*b,h),(*a,h)])
+                    face([(*a,base),(*b,base),(*b,h),(*a,h)])
             stats["building_polygons"]+=1
     elif "highway" in t:
         kind=t["highway"]
