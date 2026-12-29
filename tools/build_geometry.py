@@ -7,6 +7,7 @@ from shapely.geometry.polygon import orient
 from pyproj import Transformer
 src=pathlib.Path("data/kuzminki.osm.json")
 elements=json.loads(src.read_text())["elements"]
+profiles=json.loads(pathlib.Path("data/architecture-profiles.json").read_text())["buildings"]
 project=Transformer.from_crs(4326,32637,always_xy=True)
 origin=project.transform(37.76,55.70)
 def xy(g):
@@ -86,20 +87,39 @@ for e in elements:
     if "_shape" not in e and (e["type"]!="way" or len(g)<2 or e["id"] in used): continue
     pts=[xy(v) for v in g]
     if "_shape" in e or (("building" in t or "building:part" in t) and len(pts)>=4 and pts[0]==pts[-1]):
+        profile=profiles.get(str(e["id"]),{})
+        if profile:stats["address_profiles"]+=1
         h=max(2,num(t.get("height"),num(t.get("building:levels"),5)*3))
         base=max(0,num(t.get("min_height"),num(t.get("building:min_level"),0)*3))
         h=max(h,base+1)
         for p in polygons(e["_shape"] if "_shape" in e else Polygon(pts).buffer(0)):
             p=orient(p,sign=1)
             detail=math.dist(p.centroid.coords[0],xy({"lon":37.769496,"lat":55.710122}))<350
-            mat("roof");surface(p,h)
-            if detail:
+            mat("roof")
+            if profile.get("roof")=="gabled":
+                rect=p.minimum_rotated_rectangle
+                corners=list(rect.exterior.coords)[:4]
+                a,b=max(zip(corners,corners[1:]+corners[:1]),key=lambda ab:math.dist(*ab))
+                L=math.dist(a,b);nx,ny=-(b[1]-a[1])/L,(b[0]-a[0])/L
+                mid=p.centroid.x*nx+p.centroid.y*ny
+                half=max(abs(x*nx+y*ny-mid) for x,y in p.exterior.coords)
+                from shapely.ops import split
+                cx,cy=p.centroid.coords[0];dx,dy=(b[0]-a[0])/L,(b[1]-a[1])/L
+                ridge=LineString([(cx-dx*L*2,cy-dy*L*2),(cx+dx*L*2,cy+dy*L*2)])
+                def roofz(x,y):return h+1.6*max(0,1-abs(x*nx+y*ny-mid)/max(half,.01))
+                for section in split(p,ridge).geoms:
+                    for tri in triangulate(section):
+                        if section.covers(tri):face([(x,y,roofz(x,y)) for x,y in list(tri.exterior.coords)[:-1]])
+                for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):face([(*a,h),(*b,h),(*b,roofz(*b)),(*a,roofz(*a))])
+                stats["gabled_roofs"]+=1
+            else:surface(p,h)
+            if detail and profile.get("roof")!="gabled":
                 for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
                     mat("parapet");face([(*a,h),(*b,h),(*b,h+.45),(*a,h+.45)])
                     stats["parapet_edges"]+=1
             hero=e["id"]==1291240900
             series=e["id"] in (56013561,620857834,56141006)
-            mat("wall_reno30" if hero else "wall_panel" if series else ["wall","wall_beige","wall_gray","wall_brick"][e["id"]%4])
+            mat(profile.get("material","wall_reno30" if hero else "wall_panel" if series else ["wall","wall_beige","wall_gray","wall_brick"][e["id"]%4]))
             for ring in [p.exterior,*p.interiors]:
                 for a,b in zip(ring.coords,list(ring.coords)[1:]):
                     face([(*a,base),(*b,base),(*b,h),(*a,h)])
@@ -109,7 +129,7 @@ for e in elements:
                 if length<3:continue
                 if t.get("building") in ("garages","service","shed"):continue
                 dx,dy=(b[0]-a[0])/length,(b[1]-a[1])/length
-                pitch=3 if detail else 4.5
+                pitch=profile.get("pitch",3) if detail else 4.5
                 for k in range(1,max(1,int(length/pitch))+1):
                     d=k*length/(max(1,int(length/pitch))+1)
                     x,y=a[0]+dx*d+dy*.05,a[1]+dy*d-dx*.05
