@@ -92,15 +92,16 @@ for e in elements:
         for p in polygons(e["_shape"] if "_shape" in e else Polygon(pts).buffer(0)):
             p=orient(p,sign=1)
             mat("roof");surface(p,h)
-            mat(["wall","wall_beige","wall_gray","wall_brick"][e["id"]%4])
+            hero=e["id"]==1291240900
+            mat("wall_reno30" if hero else ["wall","wall_beige","wall_gray","wall_brick"][e["id"]%4])
             for ring in [p.exterior,*p.interiors]:
                 for a,b in zip(ring.coords,list(ring.coords)[1:]):
                     face([(*a,base),(*b,base),(*b,h),(*a,h)])
-            mat("window")
+            mat("window_reno30" if hero else "window")
             for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
                 length=math.dist(a,b)
                 if length<3:continue
-                if h>24 and math.hypot(*p.centroid.coords[0])>500:continue
+                if not hero and h>24 and math.hypot(*p.centroid.coords[0])>500:continue
                 dx,dy=(b[0]-a[0])/length,(b[1]-a[1])/length
                 for k in range(1,int(length/3)+1):
                     d=k*length/(int(length/3)+1)
@@ -214,6 +215,8 @@ with (out/"district.mtl").open("a") as m:
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl pole\nKd .22 .24 .25\nPr .6\nnewmtl lamp\nKd .85 .83 .72\nPr .4\n")
 stats["face_corners"]=idx
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl wall_reno30\nKd .76 .65 .48\nPr .88\nmap_Pr textures/wall_roughness.png\nnorm textures/wall_normal.png\nnewmtl window_reno30\nKd .14 .09 .065\nPr .45\n")
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
