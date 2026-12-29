@@ -8,6 +8,7 @@ on:
       - 'tools/build_terrain.py'
       - 'tools/build_materials.py'
       - 'tools/render_preview.py'
+      - 'tools/export_game.py'
 jobs:
   mesh:
     runs-on: ubuntu-latest
@@ -28,6 +29,7 @@ jobs:
       - run: python tools/build_materials.py
       - run: sudo apt-get update && sudo apt-get install -y blender
       - run: blender -b -t 4 --python-exit-code 1 --python tools/render_preview.py
+      - run: blender -b -t 4 --python-exit-code 1 --python tools/export_game.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
