@@ -8,6 +8,11 @@ bpy.ops.wm.obj_import(filepath=str(p/"district.obj"))
 objs=list(bpy.context.selected_objects)
 for m in bpy.data.materials:
     name=m.name.split(".")[0]
+    if name.startswith("window") or name=="shop_glass":
+        m.use_nodes=True
+        bs=next(n for n in m.node_tree.nodes if n.type=="BSDF_PRINCIPLED")
+        bs.inputs["Roughness"].default_value=.22
+        bs.inputs["IOR"].default_value=1.46
     if name not in ("wall","roof","walk","asphalt"):continue
     m.use_nodes=True
     nodes=m.node_tree.nodes;links=m.node_tree.links
@@ -16,7 +21,7 @@ for m in bpy.data.materials:
         tex=nodes.new("ShaderNodeTexImage");tex.image=bpy.data.images.load(str(p/"textures"/f"{name}_{suffix}.png"),check_existing=True)
         if suffix!="basecolor":tex.image.colorspace_settings.name="Non-Color"
         if suffix=="normal":
-            normal=nodes.new("ShaderNodeNormalMap");links.new(tex.outputs["Color"],normal.inputs["Color"]);links.new(normal.outputs["Normal"],bs.inputs[socket])
+            normal=nodes.new("ShaderNodeNormalMap");normal.inputs["Strength"].default_value=.65;links.new(tex.outputs["Color"],normal.inputs["Color"]);links.new(normal.outputs["Normal"],bs.inputs[socket])
         else:links.new(tex.outputs["Color"],bs.inputs[socket])
 bpy.ops.wm.obj_import(filepath=str(p/"terrain.obj"))
 for o in bpy.context.selected_objects:
@@ -36,7 +41,12 @@ sky.sky_type="MULTIPLE_SCATTERING" if "MULTIPLE_SCATTERING" in sky.bl_rna.proper
 scene.world.node_tree.links.new(sky.outputs["Color"],bg.inputs["Color"]);bg.inputs["Strength"].default_value=.35
 scene.view_settings.view_transform="AgX"
 for light in bpy.data.lights:
-    if light.type=="SUN":light.energy=2.2;light.angle=math.radians(.8)
+    if light.type=="SUN":light.energy=2.2;light.angle=math.radians(.53)
+for obj in bpy.data.objects:
+    if obj.type=="LIGHT" and obj.data.type=="SUN":
+        az,el=math.radians(145),math.radians(38)
+        direction=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el)))
+        obj.rotation_euler=(-direction).to_track_quat("-Z","Y").to_euler()
 scene.cycles.use_denoising=True
 scene.render.engine="CYCLES";scene.cycles.samples=32
 scene.render.resolution_x=1600;scene.render.resolution_y=1200;scene.render.resolution_percentage=100
@@ -59,7 +69,8 @@ if driver.exists():
     cam.rotation_euler=(Vector(d["target"])-cam.location).to_track_quat("-Z","Y").to_euler()
     cam.data.type="PERSP";cam.data.lens=28;cam.data.clip_start=.05;cam.data.clip_end=3000
     scene.render.resolution_x=1600;scene.render.resolution_y=900
-    scene.cycles.samples=64
+    scene.cycles.samples=96
+    scene.cycles.max_bounces=8
     scene.render.filepath=str(p/"driver-preview.png")
     bpy.ops.render.render(write_still=True)
     im=bpy.data.images.load(str(p/"driver-preview.png"),check_existing=False)
