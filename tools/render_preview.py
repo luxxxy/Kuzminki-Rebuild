@@ -31,8 +31,14 @@ print("BOUNDS",tuple(lo),tuple(hi),"CAMERA",tuple(cam.location),"CLIP",cam.data.
 scene=bpy.context.scene;scene.camera=cam
 bpy.ops.object.light_add(type="SUN",location=(0,0,500));bpy.context.object.rotation_euler=(.5,-.4,-.5);bpy.context.object.data.energy=3
 scene.world.use_nodes=True
-bg=scene.world.node_tree.nodes.get("Background");bg.inputs["Color"].default_value=(.55,.65,.8,1);bg.inputs["Strength"].default_value=.5
-scene.render.engine="CYCLES";scene.cycles.samples=16
+bg=scene.world.node_tree.nodes.get("Background");sky=scene.world.node_tree.nodes.new("ShaderNodeTexSky")
+sky.sky_type="NISHITA";sky.sun_elevation=math.radians(38);sky.sun_rotation=math.radians(145);sky.sun_disc=False
+scene.world.node_tree.links.new(sky.outputs["Color"],bg.inputs["Color"]);bg.inputs["Strength"].default_value=.35
+scene.view_settings.view_transform="AgX"
+for light in bpy.data.lights:
+    if light.type=="SUN":light.energy=2.2;light.angle=math.radians(.8)
+scene.cycles.use_denoising=True
+scene.render.engine="CYCLES";scene.cycles.samples=32
 scene.render.resolution_x=1600;scene.render.resolution_y=1200;scene.render.resolution_percentage=100
 scene.render.filepath=str(p/"preview.png")
 bpy.ops.render.render(write_still=True)
@@ -53,6 +59,7 @@ if driver.exists():
     cam.rotation_euler=(Vector(d["target"])-cam.location).to_track_quat("-Z","Y").to_euler()
     cam.data.type="PERSP";cam.data.lens=28;cam.data.clip_start=.05;cam.data.clip_end=3000
     scene.render.resolution_x=1600;scene.render.resolution_y=900
+    scene.cycles.samples=64
     scene.render.filepath=str(p/"driver-preview.png")
     bpy.ops.render.render(write_still=True)
     im=bpy.data.images.load(str(p/"driver-preview.png"),check_existing=False)
