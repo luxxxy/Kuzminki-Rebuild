@@ -129,9 +129,29 @@ for e in elements:
                 offset=line.parallel_offset(w/2+.9,side)
                 for p in polygons(offset.buffer(.9,cap_style=2,join_style=2)):road_surface(p,.24)
                 stats["tagged_sidewalks" if tagged else "inferred_sidewalks"]+=1
+from shapely import contains_xy
+from shapely.ops import unary_union
+obstacles=[]
 for e in elements:
-    if e.get("type")!="node" or e.get("tags",{}).get("natural")!="tree":continue
-    x,y=xy(e);mat("bark")
+    t=e.get("tags",{}); g=e.get("geometry",[])
+    if e["type"]!="way" or len(g)<2:continue
+    pts=[xy(v) for v in g]
+    if "highway" in t: obstacles.append(LineString(pts).buffer(widths.get(t["highway"],4)/2+3))
+    elif "building" in t and len(pts)>3 and pts[0]==pts[-1]:obstacles.append(Polygon(pts).buffer(2))
+blocked=unary_union(obstacles)
+trees=[(xy(e),True) for e in elements if e.get("type")=="node" and e.get("tags",{}).get("natural")=="tree"]
+for e in elements:
+    t=e.get("tags",{});g=e.get("geometry",[])
+    if len(g)<4 or not (t.get("natural")=="wood" or t.get("landuse") in ("forest","recreation_ground") or t.get("leisure")=="park"):continue
+    p=Polygon([xy(v) for v in g]).buffer(0).difference(blocked)
+    if p.is_empty:continue
+    a,b,c,d=p.bounds
+    for i in range(math.floor(a/12),math.ceil(c/12)):
+        for j in range(math.floor(b/12),math.ceil(d/12)):
+            x,y=i*12+rng.uniform(1,11),j*12+rng.uniform(1,11)
+            if contains_xy(p,x,y):trees.append(((x,y),False))
+for (x,y),mapped in trees:
+    mat("bark")
     for k in range(8):
         a,b=k*math.tau/8,(k+1)*math.tau/8
         u=(x+.15*math.cos(a),y+.15*math.sin(a));v=(x+.15*math.cos(b),y+.15*math.sin(b))
@@ -141,7 +161,7 @@ for e in elements:
         a,b=k*math.tau/8,(k+1)*math.tau/8
         u=(x+2*math.cos(a),y+2*math.sin(a),4);v=(x+2*math.cos(b),y+2*math.sin(b),4)
         face([u,v,(x,y,7)]);face([v,u,(x,y,2)])
-    stats["mapped_trees"]+=1
+    stats["mapped_trees" if mapped else "inferred_trees"]+=1
 f.close()
 (out/"district.mtl").write_text("".join(f"newmtl {m}\nKd 1 1 1\nPr 0.8\nPm 0\nmap_Kd textures/{m}_basecolor.png\nmap_Pr textures/{m}_roughness.png\nnorm textures/{m}_normal.png\n\n" for m in ("wall","roof","asphalt","walk")))
 with (out/"district.mtl").open("a") as m:
