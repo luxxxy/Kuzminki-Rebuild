@@ -28,6 +28,7 @@ def sample_height(x,y):
     a=(x-xs[i])/(xs[i+1]-xs[i]); b=(y-ys[j])/(ys[j+1]-ys[j])
     return height_grid[j,i]*(1-a)*(1-b)+height_grid[j,i+1]*a*(1-b)+height_grid[j+1,i]*(1-a)*b+height_grid[j+1,i+1]*a*b
 idx=0; stats=Counter(); current="wall"
+address_views=[]
 from functools import lru_cache
 sample_height=lru_cache(maxsize=200000)(sample_height)
 import random
@@ -104,6 +105,9 @@ for e in elements:
                 clip=box(x0+(x1-x0)*a,y0-1,x0+(x1-x0)*b,y1+1) if along_x else box(x0-1,y0+(y1-y0)*a,x1+1,y0+(y1-y0)*b)
                 parts.extend((p,levels*3) for p in polygons(shape.intersection(clip)) if p.area>1)
             stats["estimated_tower_sections"]+=len(parts)
+        if profile:
+            cx,cy=shape.centroid.coords[0]; x0,y0,x1,y1=shape.bounds
+            address_views.append({"id":e["id"],"address":profile["address"],"center":[cx,cy,float(sample_height(cx,cy))],"span":max(x1-x0,y1-y0,h),"height":h})
         for p,h in parts:
             p=orient(p,sign=1)
             detail=math.dist(p.centroid.coords[0],xy({"lon":37.769496,"lat":55.710122}))<350
@@ -152,6 +156,10 @@ for e in elements:
                         mat("window_reno30" if hero else "window")
                         face([(x-dx*.65,y-dy*.65,z),(x+dx*.65,y+dy*.65,z),(x+dx*.65,y+dy*.65,z+1.3),(x-dx*.65,y-dy*.65,z+1.3)])
                         stats["windows"]+=1
+                        if profile and detail:
+                            mat("sill")
+                            face([(x+dx*u+dy*v,y+dy*u-dx*v,z-.09) for u,v in [(-.78,0),(.78,0),(.78,.24),(-.78,.24)]])
+                            stats["address_sills"]+=1
                         if hero or series or math.dist(p.centroid.coords[0],xy({"lon":37.769496,"lat":55.710122}))<250:
                             mat("frame")
                             for u0,u1,v0,v1 in [(-.72,-.65,0,1.3),(.65,.72,0,1.3),(-.72,.72,-.07,0),(-.72,.72,1.3,1.37),(-.025,.025,0,1.3)]:
@@ -170,6 +178,10 @@ for e in elements:
                             cx,cy=x+dx*.94,y+dy*.94
                             face([(cx-dx*.32,cy-dy*.32,z-.65),(cx+dx*.32,cy+dy*.32,z-.65),(cx+dx*.32,cy+dy*.32,z-.12),(cx-dx*.32,cy-dy*.32,z-.12)])
                             stats["ac_panels"]+=1
+                if profile and detail and length>5:
+                    mat("plinth")
+                    face([(a[0]+dx*d+dy*.12,a[1]+dy*d-dx*.12,z) for d,z in [(0,0),(length,0),(length,.65),(0,.65)]])
+                    stats["address_plinths"]+=1
                 if detail and not hero and length>10 and t.get("building") in ("apartments","residential","yes"):
                     mat("entry_door")
                     d=length/2
@@ -322,6 +334,9 @@ with (out/"district.mtl").open("a") as m:
     m.write("newmtl parapet\nKd .45 .43 .40\nnewmtl balcony_slab\nKd .55 .53 .49\nnewmtl balcony_rail\nKd .38 .42 .43\n")
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl sign_band\nKd .22 .24 .26\nPr .65\n")
+(out/"address-views.json").write_text(json.dumps(address_views,ensure_ascii=False,indent=2))
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl sill\nKd .68 .66 .62\nnewmtl plinth\nKd .27 .25 .23\n")
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
