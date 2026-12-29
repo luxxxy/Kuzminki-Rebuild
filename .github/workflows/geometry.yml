@@ -29,6 +29,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y blender
       - run: blender -b -t 4 --python-exit-code 1 --python tools/render_preview.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: district-mesh
           path: generated/
