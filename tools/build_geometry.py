@@ -114,7 +114,7 @@ for e in elements:
     elif "highway" in t:
         kind=t["highway"]
         if kind in ("steps","construction","proposed"):continue
-        line=LineString(pts);w=max(.5,num(t.get("width"),widths.get(kind,4)))
+        line=LineString(pts);w=max(.5,num(t.get("width"),max(widths.get(kind,4),num(t.get("lanes"),0)*3.25)))
         mat("walk" if kind in ("footway","path","cycleway") else "asphalt")
         for p in polygons(line.buffer(w/2,cap_style=2,join_style=2)):road_surface(p,.12)
         stats["road_ways"]+=1
@@ -124,7 +124,7 @@ for e in elements:
                 a=line.interpolate(d);b=line.interpolate(d+3)
                 for q in polygons(LineString([a,b]).buffer(.065,cap_style=2)):road_surface(q,.15)
                 stats["markings"]+=1
-            if line.length>30 and "driver" not in stats:
+            if e["id"]==365261368 and line.length>20:
                 a=line.interpolate(5);b=line.interpolate(20)
                 (out/"driver.json").write_text(json.dumps({"position":[a.x,a.y,float(sample_height(a.x,a.y))+1.9],"target":[b.x,b.y,float(sample_height(b.x,b.y))+1.9],"osm_way_id":e["id"],"street":t.get("name"),"coordinates":project.transform(a.x+origin[0],a.y+origin[1],direction="INVERSE")}))
                 stats["driver"]=1
