@@ -17,11 +17,17 @@ for name,color,rough in [("asphalt",[.20,.20,.19],.88),("walk",[.52,.50,.47],.79
     broad=noise(16);fine=noise(256);grain=rng.random((n,n))
     h=.5+.18*(fine-.5)+.07*(grain-.5)+.08*(broad-.5)
     if name=="walk":
-        seam=((x%128)<3)|((y%128)<3);h-=seam*.22
+        seam=((x+((y//64)%2)*32)%64<2)|(y%64<2);h-=seam*.22
     if name=="wall":
         seam=((y%64)<3)|(((x+((y//64)%2)*64)%128)<3);h-=seam*.12
     if name=="roof":h+=.06*np.cos(x*2*np.pi/32)
     albedo=np.array(color)[None,None,:]*(.75+.35*broad+.25*fine)[:,:,None]
+    if name=="asphalt":
+        aggregate=np.maximum(0,grain-.72)*.32
+        albedo*= (.82+.25*noise(64)+aggregate)[:,:,None]
+        h+=aggregate*.12
+    if name in ("walk","wall"):
+        albedo[seam]*=.58
     dx=(np.roll(h,-1,1)-np.roll(h,1,1))*2
     dy=(np.roll(h,-1,0)-np.roll(h,1,0))*2
     normal=np.stack([-dx,-dy,np.ones_like(h)],axis=-1);normal/=np.linalg.norm(normal,axis=-1,keepdims=True)
