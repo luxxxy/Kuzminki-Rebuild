@@ -20,16 +20,27 @@ for m in bpy.data.materials:
         else:links.new(tex.outputs["Color"],bs.inputs[socket])
 bpy.ops.wm.obj_import(filepath=str(p/"terrain.obj"))
 for o in bpy.context.selected_objects:
-    m=bpy.data.materials.new("Ground");m.diffuse_color=(.22,.30,.15,1);o.data.materials.clear();o.data.materials.append(m)
+    m=bpy.data.materials.new("Ground");m.diffuse_color=(.22,.30,.15,1);m.use_nodes=True;next(n for n in m.node_tree.nodes if n.type=="BSDF_PRINCIPLED").inputs["Base Color"].default_value=(.22,.30,.15,1);o.data.materials.clear();o.data.materials.append(m)
 points=[o.matrix_world@Vector(v) for o in objs for v in o.bound_box]
 lo=Vector(tuple(min(v[i] for v in points) for i in range(3)));hi=Vector(tuple(max(v[i] for v in points) for i in range(3)))
 center=(lo+hi)/2;span=max(hi.x-lo.x,hi.y-lo.y)
 bpy.ops.object.camera_add(location=center+Vector((span*.7,-span*.9,span*1.1)))
-cam=bpy.context.object;cam.rotation_euler=(center-cam.location).to_track_quat("-Z","Y").to_euler();cam.data.type="ORTHO";cam.data.ortho_scale=span*1.6
+cam=bpy.context.object;cam.rotation_euler=(center-cam.location).to_track_quat("-Z","Y").to_euler();cam.data.type="ORTHO";cam.data.ortho_scale=span*1.6;cam.data.clip_start=0.1;cam.data.clip_end=max(10000,span*10)
+assert span>0 and all(math.isfinite(v) for v in (*lo,*hi))
+print("BOUNDS",tuple(lo),tuple(hi),"CAMERA",tuple(cam.location),"CLIP",cam.data.clip_end,flush=True)
 scene=bpy.context.scene;scene.camera=cam
 bpy.ops.object.light_add(type="SUN",location=(0,0,500));bpy.context.object.rotation_euler=(.5,-.4,-.5);bpy.context.object.data.energy=3
-scene.world.color=(.35,.35,.35)
+scene.world.use_nodes=True
+bg=scene.world.node_tree.nodes.get("Background");bg.inputs["Color"].default_value=(.55,.65,.8,1);bg.inputs["Strength"].default_value=.5
 scene.render.engine="CYCLES";scene.cycles.samples=16
 scene.render.resolution_x=1600;scene.render.resolution_y=1200;scene.render.resolution_percentage=100
 scene.render.filepath=str(p/"preview.png")
 bpy.ops.render.render(write_still=True)
+
+# Reject empty or nearly uniform output.
+import numpy as np, json
+im=bpy.data.images.load(str(p/"preview.png"),check_existing=False)
+a=np.empty(len(im.pixels),dtype=np.float32);im.pixels.foreach_get(a);rgb=a.reshape(-1,4)[:,:3]
+spread=float(np.max(np.std(rgb,axis=0)));report={"rgb_std":spread,"bounds_min":list(lo),"bounds_max":list(hi),"camera":list(cam.location),"clip_end":cam.data.clip_end,"mesh_objects":len(objs)}
+(p/"preview-report.json").write_text(json.dumps(report,indent=2));print(report,flush=True)
+assert spread>0.015,"Blank or nearly uniform render"
