@@ -17,10 +17,19 @@ def num(v,default):
     except (ValueError,TypeError): return default
 out=pathlib.Path("generated");out.mkdir(exist_ok=True)
 f=(out/"district.obj").open("w");f.write("mtllib district.mtl\n")
+import numpy as np
+
+terrain=np.load(out/"terrain.npz")
+def sample_height(x,y):
+    xs,ys,z=terrain["x"],terrain["y"],terrain["z"]
+    i=int(np.clip(np.searchsorted(xs,x)-1,0,len(xs)-2))
+    j=int(np.clip(np.searchsorted(ys,y)-1,0,len(ys)-2))
+    a=(x-xs[i])/(xs[i+1]-xs[i]); b=(y-ys[j])/(ys[j+1]-ys[j])
+    return z[j,i]*(1-a)*(1-b)+z[j,i+1]*a*(1-b)+z[j+1,i]*(1-a)*b+z[j+1,i+1]*a*b
 idx=0; stats=Counter()
 def face(coords):
     global idx
-    for x,y,z in coords: f.write(f"v {x:.3f} {z:.3f} {-y:.3f}\n")
+    for x,y,z in coords: f.write(f"v {x:.3f} {z+sample_height(x,y):.3f} {-y:.3f}\n")
     f.write("f "+" ".join(str(i) for i in range(idx+1,idx+len(coords)+1))+"\n");idx+=len(coords)
 def surface(p,z):
     for t in triangulate(p):
