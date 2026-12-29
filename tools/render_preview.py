@@ -32,7 +32,7 @@ scene=bpy.context.scene;scene.camera=cam
 bpy.ops.object.light_add(type="SUN",location=(0,0,500));bpy.context.object.rotation_euler=(.5,-.4,-.5);bpy.context.object.data.energy=3
 scene.world.use_nodes=True
 bg=scene.world.node_tree.nodes.get("Background");sky=scene.world.node_tree.nodes.new("ShaderNodeTexSky")
-sky.sky_type="NISHITA";sky.sun_elevation=math.radians(38);sky.sun_rotation=math.radians(145);sky.sun_disc=False
+sky.sky_type="MULTIPLE_SCATTERING" if "MULTIPLE_SCATTERING" in sky.bl_rna.properties["sky_type"].enum_items.keys() else "NISHITA";sky.sun_elevation=math.radians(38);sky.sun_rotation=math.radians(145);sky.sun_disc=False
 scene.world.node_tree.links.new(sky.outputs["Color"],bg.inputs["Color"]);bg.inputs["Strength"].default_value=.35
 scene.view_settings.view_transform="AgX"
 for light in bpy.data.lights:
