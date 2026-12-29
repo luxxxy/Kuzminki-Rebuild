@@ -1,0 +1,50 @@
+{
+  "note": "Sources are references only; pitch and roof geometry are estimates; no photo reuse rights verified.",
+  "buildings": {
+    "42487738": {
+      "address": "31 к1",
+      "levels": 24,
+      "entrances": 4,
+      "material": "wall_brick",
+      "pitch": 3.3,
+      "roof": "flat",
+      "source": "https://www.zdanija.ru/forum/topic-8057-moskva_zelenodolskaya_31_k1.html",
+      "note": "15–24 floors; exact section boundaries unverified"
+    },
+    "56013561": {
+      "address": "28 к2",
+      "levels": 9,
+      "entrances": 1,
+      "material": "wall_panel",
+      "pitch": 3.1,
+      "roof": "flat",
+      "source": "https://dominfo.ru/dom/zelenodolskaya-28-2"
+    },
+    "56141006": {
+      "address": "29 к1",
+      "levels": 5,
+      "entrances": 4,
+      "material": "wall_panel",
+      "pitch": 3.2,
+      "roof": "gabled",
+      "source": "https://tvoyadres.ru/moskovskaya-oblast/moskva/ul-zelenodolskaya/doma/544447/"
+    },
+    "620857834": {
+      "address": "28 к1",
+      "levels": 9,
+      "entrances": 1,
+      "material": "wall_panel",
+      "pitch": 2.8,
+      "roof": "flat",
+      "source": "https://www.cian.ru/dom/moskva-zelenodolskaya-ulica-dom-28k1-9515/"
+    },
+    "1291240900": {
+      "address": "30 к1",
+      "levels": 24,
+      "material": "wall_reno30",
+      "pitch": 3.1,
+      "roof": "flat",
+      "source": "https://www.youtube.com/watch?v=ZNJsx4-vrG4"
+    }
+  }
+}
