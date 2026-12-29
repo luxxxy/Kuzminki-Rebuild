@@ -18,8 +18,7 @@ jobs:
           python3 - <<'PY'
           import urllib.request, urllib.parse, json, pathlib, time
           query = '''[out:json][timeout:180];
-          area["name"="Москва"]["boundary"="administrative"]->.moscow;
-          relation(area.moscow)["name"="Кузьминки"]["boundary"="administrative"]->.district;
+          relation(444812)->.district;
           .district map_to_area ->.a;
           (
           .district;
