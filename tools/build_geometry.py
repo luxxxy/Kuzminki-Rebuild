@@ -20,12 +20,12 @@ f=(out/"district.obj").open("w");f.write("mtllib district.mtl\n")
 import numpy as np
 
 terrain=np.load(out/"terrain.npz")
-xs,ys,z=terrain["x"],terrain["y"],terrain["z"]
+xs,ys,height_grid=terrain["x"],terrain["y"],terrain["z"]
 def sample_height(x,y):
     i=int(np.clip(np.searchsorted(xs,x)-1,0,len(xs)-2))
     j=int(np.clip(np.searchsorted(ys,y)-1,0,len(ys)-2))
     a=(x-xs[i])/(xs[i+1]-xs[i]); b=(y-ys[j])/(ys[j+1]-ys[j])
-    return z[j,i]*(1-a)*(1-b)+z[j,i+1]*a*(1-b)+z[j+1,i]*(1-a)*b+z[j+1,i+1]*a*b
+    return height_grid[j,i]*(1-a)*(1-b)+height_grid[j,i+1]*a*(1-b)+height_grid[j+1,i]*(1-a)*b+height_grid[j+1,i+1]*a*b
 idx=0; stats=Counter(); current="wall"
 from functools import lru_cache
 sample_height=lru_cache(maxsize=200000)(sample_height)
