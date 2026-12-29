@@ -85,6 +85,19 @@ for e in elements:
             for ring in [p.exterior,*p.interiors]:
                 for a,b in zip(ring.coords,list(ring.coords)[1:]):
                     face([(*a,base),(*b,base),(*b,h),(*a,h)])
+            mat("window")
+            for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
+                length=math.dist(a,b)
+                if length<3:continue
+                dx,dy=(b[0]-a[0])/length,(b[1]-a[1])/length
+                for k in range(1,int(length/3)+1):
+                    d=k*length/(int(length/3)+1)
+                    x,y=a[0]+dx*d+dy*.05,a[1]+dy*d-dx*.05
+                    for floor in range(int(base/3),int(h/3)):
+                        z=floor*3+1
+                        if z+1.3>=h:continue
+                        face([(x-dx*.65,y-dy*.65,z),(x+dx*.65,y+dy*.65,z),(x+dx*.65,y+dy*.65,z+1.3),(x-dx*.65,y-dy*.65,z+1.3)])
+                        stats["windows"]+=1
             stats["building_polygons"]+=1
     elif "highway" in t:
         kind=t["highway"]
@@ -109,10 +122,26 @@ for e in elements:
                 offset=line.parallel_offset(w/2+.9,side)
                 for p in polygons(offset.buffer(.9,cap_style=2,join_style=2)):road_surface(p,.40)
                 stats["tagged_sidewalks"]+=1
+for e in elements:
+    if e.get("type")!="node" or e.get("tags",{}).get("natural")!="tree":continue
+    x,y=xy(e);mat("bark")
+    for k in range(8):
+        a,b=k*math.tau/8,(k+1)*math.tau/8
+        u=(x+.15*math.cos(a),y+.15*math.sin(a));v=(x+.15*math.cos(b),y+.15*math.sin(b))
+        face([(*u,0),(*v,0),(*v,3),(*u,3)])
+    mat("leaf")
+    for k in range(8):
+        a,b=k*math.tau/8,(k+1)*math.tau/8
+        u=(x+2*math.cos(a),y+2*math.sin(a),4);v=(x+2*math.cos(b),y+2*math.sin(b),4)
+        face([u,v,(x,y,7)]);face([v,u,(x,y,2)])
+    stats["mapped_trees"]+=1
 f.close()
 (out/"district.mtl").write_text("".join(f"newmtl {m}\nKd 1 1 1\nPr 0.8\nPm 0\nmap_Kd textures/{m}_basecolor.png\nmap_Pr textures/{m}_roughness.png\nnorm textures/{m}_normal.png\n\n" for m in ("wall","roof","asphalt","walk")))
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl marking\nKd .85 .85 .78\nPr .8\n")
+with (out/"district.mtl").open("a") as m:
+    for name,color in [("window",".12 .20 .25"),("bark",".20 .12 .07"),("leaf",".12 .32 .08")]:
+        m.write(f"newmtl {name}\nKd {color}\nPr .8\n")
 stats["vertices"]=idx
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
