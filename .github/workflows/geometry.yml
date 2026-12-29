@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/geometry.yml'
       - 'tools/build_geometry.py'
+      - 'tools/build_terrain.py'
 jobs:
   mesh:
     runs-on: ubuntu-latest
@@ -19,7 +20,8 @@ jobs:
           run-id: 52618511336
           github-token: ${{ github.token }}
           path: data
-      - run: pip install shapely pyproj
+      - run: pip install shapely pyproj numpy
+      - run: python tools/build_terrain.py
       - run: python tools/build_geometry.py
       - uses: actions/upload-artifact@v4
         with:
