@@ -31,7 +31,7 @@ for m in bpy.data.materials:
         else:links.new(tex.outputs["Color"],bs.inputs[socket])
 bpy.ops.wm.obj_import(filepath=str(p/"terrain.obj"))
 for o in bpy.context.selected_objects:
-    m=bpy.data.materials.new("Ground");m.diffuse_color=(.22,.30,.15,1);m.use_nodes=True;next(n for n in m.node_tree.nodes if n.type=="BSDF_PRINCIPLED").inputs["Base Color"].default_value=(.22,.30,.15,1);o.data.materials.clear();o.data.materials.append(m)
+    m=bpy.data.materials.new("Ground");m.diffuse_color=(.13,.19,.075,1);m.use_nodes=True;next(n for n in m.node_tree.nodes if n.type=="BSDF_PRINCIPLED").inputs["Base Color"].default_value=(.22,.30,.15,1);o.data.materials.clear();o.data.materials.append(m)
 points=[o.matrix_world@Vector(v) for o in objs for v in o.bound_box]
 lo=Vector(tuple(min(v[i] for v in points) for i in range(3)));hi=Vector(tuple(max(v[i] for v in points) for i in range(3)))
 center=(lo+hi)/2;span=max(hi.x-lo.x,hi.y-lo.y)
@@ -44,7 +44,7 @@ bpy.ops.object.light_add(type="SUN",location=(0,0,500));bpy.context.object.rotat
 scene.world.use_nodes=True
 bg=scene.world.node_tree.nodes.get("Background");sky=scene.world.node_tree.nodes.new("ShaderNodeTexSky")
 sky.sky_type="MULTIPLE_SCATTERING" if "MULTIPLE_SCATTERING" in sky.bl_rna.properties["sky_type"].enum_items.keys() else "NISHITA";sky.sun_elevation=math.radians(38);sky.sun_rotation=math.radians(145);sky.sun_disc=False
-scene.world.node_tree.links.new(sky.outputs["Color"],bg.inputs["Color"]);bg.inputs["Strength"].default_value=.35
+scene.world.node_tree.links.new(sky.outputs["Color"],bg.inputs["Color"]);bg.inputs["Strength"].default_value=.55
 scene.view_settings.view_transform="AgX"
 for light in bpy.data.lights:
     if light.type=="SUN":light.energy=2.2;light.angle=math.radians(.53)
@@ -96,7 +96,7 @@ for v in views:
     target=Vector((x,y,z+h*.48))
     cam.location=target+Vector((span*.85,-span*1.25,span*.38))
     cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler()
-    cam.data.type="ORTHO";cam.data.ortho_scale=span*1.6;cam.data.clip_end=3000
+    cam.data.type="ORTHO";cam.data.ortho_scale=span*1.85;cam.data.clip_start=.05;cam.data.clip_end=10000
     scene.render.resolution_x=1200;scene.render.resolution_y=1000;scene.cycles.samples=32
     path=p/"addresses"/(str(v["id"])+".png");scene.render.filepath=str(path)
     bpy.ops.render.render(write_still=True)
