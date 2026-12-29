@@ -38,9 +38,10 @@ scene.render.filepath=str(p/"preview.png")
 bpy.ops.render.render(write_still=True)
 
 # Reject empty or nearly uniform output.
-import numpy as np, json
+import json, statistics
+from array import array
 im=bpy.data.images.load(str(p/"preview.png"),check_existing=False)
-a=np.empty(len(im.pixels),dtype=np.float32);im.pixels.foreach_get(a);rgb=a.reshape(-1,4)[:,:3]
-spread=float(np.max(np.std(rgb,axis=0)));report={"rgb_std":spread,"bounds_min":list(lo),"bounds_max":list(hi),"camera":list(cam.location),"clip_end":cam.data.clip_end,"mesh_objects":len(objs)}
+a=array("f",[0])*len(im.pixels);im.pixels.foreach_get(a)
+spread=max(statistics.pstdev(a[c::64]) for c in range(3));report={"rgb_std":spread,"bounds_min":list(lo),"bounds_max":list(hi),"camera":list(cam.location),"clip_end":cam.data.clip_end,"mesh_objects":len(objs)}
 (p/"preview-report.json").write_text(json.dumps(report,indent=2));print(report,flush=True)
 assert spread>0.015,"Blank or nearly uniform render"
