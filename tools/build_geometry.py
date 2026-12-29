@@ -102,10 +102,10 @@ for e in elements:
             for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
                 length=math.dist(a,b)
                 if length<3:continue
-                if not (hero or series) and h>24 and math.hypot(*p.centroid.coords[0])>500:continue
+                if t.get("building") in ("garages","service","shed"):continue
                 dx,dy=(b[0]-a[0])/length,(b[1]-a[1])/length
-                for k in range(1,int(length/3)+1):
-                    d=k*length/(int(length/3)+1)
+                for k in range(1,max(1,int(length/3))+1):
+                    d=k*length/(max(1,int(length/3))+1)
                     x,y=a[0]+dx*d+dy*.05,a[1]+dy*d-dx*.05
                     for floor in range(int(base/3),int(h/3)):
                         z=floor*3+1
@@ -114,6 +114,11 @@ for e in elements:
                         mat("window_reno30" if hero else "window")
                         face([(x-dx*.65,y-dy*.65,z),(x+dx*.65,y+dy*.65,z),(x+dx*.65,y+dy*.65,z+1.3),(x-dx*.65,y-dy*.65,z+1.3)])
                         stats["windows"]+=1
+                        if hero or series or math.dist(p.centroid.coords[0],xy({"lon":37.769496,"lat":55.710122}))<250:
+                            mat("frame")
+                            for u0,u1,v0,v1 in [(-.72,-.65,0,1.3),(.65,.72,0,1.3),(-.72,.72,-.07,0),(-.72,.72,1.3,1.37),(-.025,.025,0,1.3)]:
+                                face([(x+dx*u+dy*.025,y+dy*u-dx*.025,z+v) for u,v in [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]])
+                            stats["window_frames"]+=1
                         if hero:
                             mat("ac_cage")
                             cx,cy=x+dx*.94,y+dy*.94
@@ -250,6 +255,8 @@ with (out/"district.mtl").open("a") as m:
         m.write(f"newmtl {name}\nKd {color}\nPr .4\n")
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl wall_panel\nKd .68 .66 .59\nPr .9\nnewmtl panel_joint\nKd .32 .32 .30\nPr .9\n")
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl frame\nKd .22 .19 .16\nPr .65\n")
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
