@@ -93,7 +93,8 @@ for e in elements:
             p=orient(p,sign=1)
             mat("roof");surface(p,h)
             hero=e["id"]==1291240900
-            mat("wall_reno30" if hero else ["wall","wall_beige","wall_gray","wall_brick"][e["id"]%4])
+            series=e["id"] in (56013561,620857834,56141006)
+            mat("wall_reno30" if hero else "wall_panel" if series else ["wall","wall_beige","wall_gray","wall_brick"][e["id"]%4])
             for ring in [p.exterior,*p.interiors]:
                 for a,b in zip(ring.coords,list(ring.coords)[1:]):
                     face([(*a,base),(*b,base),(*b,h),(*a,h)])
@@ -101,7 +102,7 @@ for e in elements:
             for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
                 length=math.dist(a,b)
                 if length<3:continue
-                if not hero and h>24 and math.hypot(*p.centroid.coords[0])>500:continue
+                if not (hero or series) and h>24 and math.hypot(*p.centroid.coords[0])>500:continue
                 dx,dy=(b[0]-a[0])/length,(b[1]-a[1])/length
                 for k in range(1,int(length/3)+1):
                     d=k*length/(int(length/3)+1)
@@ -128,6 +129,16 @@ for e in elements:
                     if length>8:
                         panel(length/2-.65,length/2+.65,.12,2.65,.12,"entry_door")
                         stats["estimated_entries"]+=1
+            if series:
+                mat("panel_joint")
+                for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
+                    length=math.dist(a,b)
+                    if length<.1:continue
+                    nx,ny=(b[1]-a[1])/length,(a[0]-b[0])/length
+                    for level in range(1,int(h/3)):
+                        z0=level*3
+                        face([(a[0]+nx*.025,a[1]+ny*.025,z0),(b[0]+nx*.025,b[1]+ny*.025,z0),(b[0]+nx*.025,b[1]+ny*.025,z0+.035),(a[0]+nx*.025,a[1]+ny*.025,z0+.035)])
+                        stats["panel_joints"]+=1
             stats["building_polygons"]+=1
     elif "highway" in t:
         kind=t["highway"]
@@ -237,6 +248,8 @@ with (out/"district.mtl").open("a") as m:
 with (out/"district.mtl").open("a") as m:
     for name,color in [("ac_cage",".19 .14 .10"),("shop_glass",".10 .17 .20"),("entry_door",".16 .12 .09")]:
         m.write(f"newmtl {name}\nKd {color}\nPr .4\n")
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl wall_panel\nKd .68 .66 .59\nPr .9\nnewmtl panel_joint\nKd .32 .32 .30\nPr .9\n")
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
