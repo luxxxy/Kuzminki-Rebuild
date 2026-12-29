@@ -26,11 +26,17 @@ def sample_height(x,y):
     j=int(np.clip(np.searchsorted(ys,y)-1,0,len(ys)-2))
     a=(x-xs[i])/(xs[i+1]-xs[i]); b=(y-ys[j])/(ys[j+1]-ys[j])
     return z[j,i]*(1-a)*(1-b)+z[j,i+1]*a*(1-b)+z[j+1,i]*(1-a)*b+z[j+1,i+1]*a*b
-idx=0; stats=Counter()
+idx=0; stats=Counter(); current="wall"
 def face(coords):
     global idx
     for x,y,z in coords: f.write(f"v {x:.3f} {z+sample_height(x,y):.3f} {-y:.3f}\n")
-    f.write("f "+" ".join(str(i) for i in range(idx+1,idx+len(coords)+1))+"\n");idx+=len(coords)
+    x0,y0,z0=coords[0]
+    dx,dy=coords[1][0]-x0,coords[1][1]-y0
+    length=max(math.hypot(dx,dy),1e-6)
+    for x,y,z in coords:
+        u,v=(((x-x0)*dx+(y-y0)*dy)/length,z) if current=="wall" else (x,y)
+        f.write(f"vt {u/4:.6f} {v/4:.6f}\n")
+    f.write("f "+" ".join(f"{i}/{i}" for i in range(idx+1,idx+len(coords)+1))+"\n");idx+=len(coords)
 def surface(p,z):
     for t in triangulate(p):
         if p.covers(t): face([(x,y,z) for x,y in list(t.exterior.coords)[:-1]])
@@ -38,7 +44,10 @@ def polygons(p):
     if p.geom_type=="Polygon": yield p
     elif hasattr(p,"geoms"):
         for g in p.geoms: yield from polygons(g)
-def mat(name): f.write("usemtl "+name+"\n")
+def mat(name):
+    global current
+    current=name
+    f.write("usemtl "+name+"\n")
 widths={"motorway":14,"trunk":12,"primary":10,"secondary":8,"tertiary":7,"residential":5.5,"service":3.5,"footway":1.8,"path":1.5,"cycleway":2}
 used=set()
 for e in elements:
@@ -85,7 +94,7 @@ for e in elements:
                 for p in polygons(offset.buffer(.9,cap_style=2,join_style=2)):surface(p,.12)
                 stats["tagged_sidewalks"]+=1
 f.close()
-(out/"district.mtl").write_text("newmtl wall\nKd 0.62 0.57 0.49\nnewmtl roof\nKd 0.27 0.28 0.29\nnewmtl asphalt\nKd 0.15 0.15 0.15\nnewmtl walk\nKd 0.52 0.52 0.50\n")
+(out/"district.mtl").write_text("".join(f"newmtl {m}\nKd 1 1 1\nPr 0.8\nPm 0\nmap_Kd textures/{m}_basecolor.png\nmap_Pr textures/{m}_roughness.png\nnorm textures/{m}_normal.png\n\n" for m in ("wall","roof","asphalt","walk")))
 stats["vertices"]=idx
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
