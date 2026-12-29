@@ -1,7 +1,7 @@
 """Generate metric 3D meshes from OSM ways. Heights and widths without tags are estimates."""
 import json, math, pathlib, re
 from collections import Counter
-from shapely.geometry import Polygon, LineString
+from shapely.geometry import Polygon, LineString, box
 from shapely.ops import triangulate, polygonize, unary_union
 from shapely.geometry.polygon import orient
 from pyproj import Transformer
@@ -40,6 +40,12 @@ def face(coords):
 def surface(p,z):
     for t in triangulate(p):
         if p.covers(t): face([(x,y,z) for x,y in list(t.exterior.coords)[:-1]])
+def road_surface(p,z):
+    minx,miny,maxx,maxy=p.bounds
+    for i in range(math.floor(minx/10),math.ceil(maxx/10)):
+        for j in range(math.floor(miny/10),math.ceil(maxy/10)):
+            for q in polygons(p.intersection(box(i*10,j*10,(i+1)*10,(j+1)*10))):
+                surface(q,z)
 def polygons(p):
     if p.geom_type=="Polygon": yield p
     elif hasattr(p,"geoms"):
@@ -85,16 +91,28 @@ for e in elements:
         if kind in ("steps","construction","proposed"):continue
         line=LineString(pts);w=max(.5,num(t.get("width"),widths.get(kind,4)))
         mat("walk" if kind in ("footway","path","cycleway") else "asphalt")
-        for p in polygons(line.buffer(w/2,cap_style=2,join_style=2)):surface(p,.02)
+        for p in polygons(line.buffer(w/2,cap_style=2,join_style=2)):road_surface(p,.28)
         stats["road_ways"]+=1
+        if kind in ("primary","secondary","tertiary","residential") and t.get("oneway")!="yes" and w>=5:
+            mat("marking")
+            for d in range(3,int(line.length)-3,9):
+                a=line.interpolate(d);b=line.interpolate(d+3)
+                for q in polygons(LineString([a,b]).buffer(.065,cap_style=2)):road_surface(q,.32)
+                stats["markings"]+=1
+            if line.length>30 and "driver" not in stats:
+                a=line.interpolate(5);b=line.interpolate(20)
+                (out/"driver.json").write_text(json.dumps({"position":[a.x,a.y,float(sample_height(a.x,a.y))+1.9],"target":[b.x,b.y,float(sample_height(b.x,b.y))+1.9]}))
+                stats["driver"]=1
         for side,sign in [("left",1),("right",-1)]:
             if t.get("sidewalk") in (side,"both") or t.get("sidewalk:"+side)=="yes":
                 mat("walk")
                 offset=line.parallel_offset(w/2+.9,side)
-                for p in polygons(offset.buffer(.9,cap_style=2,join_style=2)):surface(p,.12)
+                for p in polygons(offset.buffer(.9,cap_style=2,join_style=2)):road_surface(p,.40)
                 stats["tagged_sidewalks"]+=1
 f.close()
 (out/"district.mtl").write_text("".join(f"newmtl {m}\nKd 1 1 1\nPr 0.8\nPm 0\nmap_Kd textures/{m}_basecolor.png\nmap_Pr textures/{m}_roughness.png\nnorm textures/{m}_normal.png\n\n" for m in ("wall","roof","asphalt","walk")))
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl marking\nKd .85 .85 .78\nPr .8\n")
 stats["vertices"]=idx
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
