@@ -92,7 +92,19 @@ for e in elements:
         h=max(2,num(t.get("height"),num(t.get("building:levels"),5)*3))
         base=max(0,num(t.get("min_height"),num(t.get("building:min_level"),0)*3))
         h=max(h,base+1)
-        for p in polygons(e["_shape"] if "_shape" in e else Polygon(pts).buffer(0)):
+        shape=e["_shape"] if "_shape" in e else Polygon(pts).buffer(0)
+        sections=profile.get("estimated_sections")
+        parts=[(p,h) for p in polygons(shape)]
+        if sections:
+            x0,y0,x1,y1=shape.bounds
+            along_x=x1-x0>=y1-y0
+            parts=[]
+            for i,levels in enumerate(sections):
+                a=i/len(sections);b=(i+1)/len(sections)
+                clip=box(x0+(x1-x0)*a,y0-1,x0+(x1-x0)*b,y1+1) if along_x else box(x0-1,y0+(y1-y0)*a,x1+1,y0+(y1-y0)*b)
+                parts.extend((p,levels*3) for p in polygons(shape.intersection(clip)) if p.area>1)
+            stats["estimated_tower_sections"]+=len(parts)
+        for p,h in parts:
             p=orient(p,sign=1)
             detail=math.dist(p.centroid.coords[0],xy({"lon":37.769496,"lat":55.710122}))<350
             mat("roof")
@@ -135,7 +147,7 @@ for e in elements:
                     x,y=a[0]+dx*d+dy*.05,a[1]+dy*d-dx*.05
                     for floor in range(int(base/3),int(h/3)):
                         z=floor*3+1
-                        if hero and floor==0:continue
+                        if (hero or profile.get("commercial")) and floor==0:continue
                         if z+1.3>=h:continue
                         mat("window_reno30" if hero else "window")
                         face([(x-dx*.65,y-dy*.65,z),(x+dx*.65,y+dy*.65,z),(x+dx*.65,y+dy*.65,z+1.3),(x-dx*.65,y-dy*.65,z+1.3)])
@@ -145,7 +157,7 @@ for e in elements:
                             for u0,u1,v0,v1 in [(-.72,-.65,0,1.3),(.65,.72,0,1.3),(-.72,.72,-.07,0),(-.72,.72,1.3,1.37),(-.025,.025,0,1.3)]:
                                 face([(x+dx*u+dy*.025,y+dy*u-dx*.025,z+v) for u,v in [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]])
                             stats["window_frames"]+=1
-                        if series and detail and floor>0 and k%3==1 and length>7:
+                        if series and detail and floor>0 and k%profile.get("balcony_stride",3)==1 and length>7:
                             def balcony_pt(u,v,w):return (x+dx*u+dy*v,y+dy*u-dx*v,z+w)
                             mat("balcony_slab")
                             face([balcony_pt(u,v,-.22) for u,v in [(-.95,0),(.95,0),(.95,1.05),(-.95,1.05)]])
@@ -165,13 +177,16 @@ for e in elements:
                     mat("balcony_slab")
                     face([(a[0]+dx*(d+u)+dy*v,a[1]+dy*(d+u)-dx*v,2.6) for u,v in [(-1.1,0),(1.1,0),(1.1,1.4),(-1.1,1.4)]])
                     stats["estimated_entry_canopies"]+=1
-                if hero:
+                if hero or profile.get("commercial"):
                     def panel(d0,d1,z0,z1,offset,material):
                         mat(material)
                         face([(a[0]+dx*d+dy*offset,a[1]+dy*d-dx*offset,z) for d,z in [(d0,z0),(d1,z0),(d1,z1),(d0,z1)]])
                     for k in range(int(length/3)):
                         panel(k*3+.25,min(k*3+2.75,length-.1),.3,2.7,.08,"shop_glass")
                         stats["shopfronts"]+=1
+                    if profile.get("commercial") and length>4:
+                        panel(.2,length-.2,2.8,3.35,.10,"sign_band")
+                        stats["commercial_sign_bands"]+=1
                     if length>8:
                         panel(length/2-.65,length/2+.65,.12,2.65,.12,"entry_door")
                         stats["estimated_entries"]+=1
@@ -305,6 +320,8 @@ with (out/"district.mtl").open("a") as m:
     m.write("newmtl frame\nKd .22 .19 .16\nPr .65\n")
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl parapet\nKd .45 .43 .40\nnewmtl balcony_slab\nKd .55 .53 .49\nnewmtl balcony_rail\nKd .38 .42 .43\n")
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl sign_band\nKd .22 .24 .26\nPr .65\n")
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
