@@ -108,9 +108,26 @@ for e in elements:
                     x,y=a[0]+dx*d+dy*.05,a[1]+dy*d-dx*.05
                     for floor in range(int(base/3),int(h/3)):
                         z=floor*3+1
+                        if hero and floor==0:continue
                         if z+1.3>=h:continue
+                        mat("window_reno30" if hero else "window")
                         face([(x-dx*.65,y-dy*.65,z),(x+dx*.65,y+dy*.65,z),(x+dx*.65,y+dy*.65,z+1.3),(x-dx*.65,y-dy*.65,z+1.3)])
                         stats["windows"]+=1
+                        if hero:
+                            mat("ac_cage")
+                            cx,cy=x+dx*.94,y+dy*.94
+                            face([(cx-dx*.32,cy-dy*.32,z-.65),(cx+dx*.32,cy+dy*.32,z-.65),(cx+dx*.32,cy+dy*.32,z-.12),(cx-dx*.32,cy-dy*.32,z-.12)])
+                            stats["ac_panels"]+=1
+                if hero:
+                    def panel(d0,d1,z0,z1,offset,material):
+                        mat(material)
+                        face([(a[0]+dx*d+dy*offset,a[1]+dy*d-dx*offset,z) for d,z in [(d0,z0),(d1,z0),(d1,z1),(d0,z1)]])
+                    for k in range(int(length/3)):
+                        panel(k*3+.25,min(k*3+2.75,length-.1),.3,2.7,.08,"shop_glass")
+                        stats["shopfronts"]+=1
+                    if length>8:
+                        panel(length/2-.65,length/2+.65,.12,2.65,.12,"entry_door")
+                        stats["estimated_entries"]+=1
             stats["building_polygons"]+=1
     elif "highway" in t:
         kind=t["highway"]
@@ -217,6 +234,9 @@ with (out/"district.mtl").open("a") as m:
 stats["face_corners"]=idx
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl wall_reno30\nKd .76 .65 .48\nPr .88\nmap_Pr textures/wall_roughness.png\nnorm textures/wall_normal.png\nnewmtl window_reno30\nKd .14 .09 .065\nPr .45\n")
+with (out/"district.mtl").open("a") as m:
+    for name,color in [("ac_cage",".19 .14 .10"),("shop_glass",".10 .17 .20"),("entry_door",".16 .12 .09")]:
+        m.write(f"newmtl {name}\nKd {color}\nPr .4\n")
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
