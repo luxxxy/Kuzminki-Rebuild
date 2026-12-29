@@ -14,7 +14,7 @@ for m in bpy.data.materials:
     bs=next(n for n in nodes if n.type=="BSDF_PRINCIPLED")
     for suffix,socket in [("basecolor","Base Color"),("roughness","Roughness"),("normal","Normal")]:
         tex=nodes.new("ShaderNodeTexImage");tex.image=bpy.data.images.load(str(p/"textures"/f"{name}_{suffix}.png"),check_existing=True)
-        if suffix!="basecolor":tex.image.colorspace_settings="Non-Color"
+        if suffix!="basecolor":tex.image.colorspace_settings.name="Non-Color"
         if suffix=="normal":
             normal=nodes.new("ShaderNodeNormalMap");links.new(tex.outputs["Color"],normal.inputs["Color"]);links.new(normal.outputs["Normal"],bs.inputs[socket])
         else:links.new(tex.outputs["Color"],bs.inputs[socket])
