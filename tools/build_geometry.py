@@ -160,6 +160,11 @@ for e in elements:
                             mat("sill")
                             face([(x+dx*u+dy*v,y+dy*u-dx*v,z-.09) for u,v in [(-.78,0),(.78,0),(.78,.24),(-.78,.24)]])
                             stats["address_sills"]+=1
+                            if hero and k%2==0:
+                                mat("facade_pier")
+                                face([(x+dx*u+dy*v,y+dy*u-dx*v,z+w) for u,v,w in [(1.05,.08,-.9),(1.3,.08,-.9),(1.3,.08,2.0),(1.05,.08,2.0)]])
+                                face([(x+dx*u+dy*v,y+dy*u-dx*v,z+w) for u,v,w in [(1.05,0,-.9),(1.05,.08,-.9),(1.05,.08,2.0),(1.05,0,2.0)]])
+                                stats["facade_piers"]+=1
                         if hero or series or math.dist(p.centroid.coords[0],xy({"lon":37.769496,"lat":55.710122}))<250:
                             mat("frame")
                             for u0,u1,v0,v1 in [(-.72,-.65,0,1.3),(.65,.72,0,1.3),(-.72,.72,-.07,0),(-.72,.72,1.3,1.37),(-.025,.025,0,1.3)]:
@@ -266,6 +271,18 @@ for e in elements:
         for j in range(math.floor(b/12),math.ceil(d/12)):
             x,y=i*12+rng.uniform(1,11),j*12+rng.uniform(1,11)
             if contains_xy(p,x,y):trees.append(((x,y),False))
+from shapely.geometry import Point
+from shapely.prepared import prep
+blocked_prepared=prep(blocked)
+for e in elements:
+    if e.get("id")!=365261368:continue
+    line=LineString([xy(v) for v in e["geometry"]])
+    for side in ("left","right"):
+        edge=line.parallel_offset(11,side)
+        for d in range(8,int(edge.length)-5,14):
+            pt=edge.interpolate(d)
+            if not blocked_prepared.intersects(pt) and all(math.dist((pt.x,pt.y),q)>7 for q,_ in trees):
+                trees.append(((pt.x,pt.y),False));stats["estimated_street_trees"]+=1
 for (x,y),mapped in trees:
     mat("bark")
     for k in range(8):
@@ -337,6 +354,8 @@ with (out/"district.mtl").open("a") as m:
 (out/"address-views.json").write_text(json.dumps(address_views,ensure_ascii=False,indent=2))
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl sill\nKd .68 .66 .62\nnewmtl plinth\nKd .27 .25 .23\n")
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl facade_pier\nKd .46 .35 .25\n")
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
