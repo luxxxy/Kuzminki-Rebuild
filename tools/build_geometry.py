@@ -173,6 +173,32 @@ for (x,y),mapped in trees:
         u=(x+2*math.cos(a),y+2*math.sin(a),4);v=(x+2*math.cos(b),y+2*math.sin(b),4)
         face([u,v,(x,y,7)]);face([v,u,(x,y,2)])
     stats["mapped_trees" if mapped else "inferred_trees"]+=1
+roads=[(LineString([xy(v) for v in e["geometry"]]),widths.get(e["tags"]["highway"],5)) for e in elements if e.get("type")=="way" and len(e.get("geometry",[]))>1 and e.get("tags",{}).get("highway") in ("primary","secondary","tertiary","residential")]
+from shapely.geometry import Point
+for e in elements:
+    if e.get("type")!="node":continue
+    t=e.get("tags",{});x,y=xy(e)
+    if t.get("highway")=="crossing" and roads:
+        point=Point(x,y);line,w=min(roads,key=lambda r:r[0].distance(point))
+        if line.distance(point)>4:continue
+        d=line.project(point);a=line.interpolate(max(0,d-1));b=line.interpolate(min(line.length,d+1));length=a.distance(b)
+        if length<.1:continue
+        dx,dy=(b.x-a.x)/length,(b.y-a.y)/length
+        mat("marking")
+        for k in range(-2,3):
+            cx,cy=x+dx*k*.65,y+dy*k*.65
+            q=LineString([(cx-dy*w*.45,cy+dx*w*.45),(cx+dy*w*.45,cy-dx*w*.45)]).buffer(.16,cap_style=2)
+            road_surface(q,.17)
+        stats["mapped_crossings"]+=1
+    if t.get("highway")=="street_lamp":
+        mat("pole")
+        for k in range(6):
+            a,b=k*math.tau/6,(k+1)*math.tau/6
+            u=(x+.08*math.cos(a),y+.08*math.sin(a));v=(x+.08*math.cos(b),y+.08*math.sin(b))
+            face([(*u,0),(*v,0),(*v,7),(*u,7)])
+        mat("lamp")
+        face([(x-.3,y-.15,7),(x+.3,y-.15,7),(x+.3,y+.15,7),(x-.3,y+.15,7)])
+        stats["mapped_lamps"]+=1
 f.close()
 (out/"district.mtl").write_text("".join(f"newmtl {m}\nKd 1 1 1\nPr 0.8\nPm 0\nmap_Kd textures/{m}_basecolor.png\nmap_Pr textures/{m}_roughness.png\nnorm textures/{m}_normal.png\n\n" for m in ("wall","roof","asphalt","walk")))
 with (out/"district.mtl").open("a") as m:
@@ -185,6 +211,8 @@ with (out/"district.mtl").open("a") as m:
         m.write(f"newmtl {name}\nKd {color}\nPr .85\nmap_Pr textures/wall_roughness.png\nnorm textures/wall_normal.png\n")
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl curb\nKd .45 .45 .43\nPr .9\n")
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl pole\nKd .22 .24 .25\nPr .6\nnewmtl lamp\nKd .85 .83 .72\nPr .4\n")
 stats["face_corners"]=idx
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
