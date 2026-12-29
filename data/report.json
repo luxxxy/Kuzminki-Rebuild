@@ -1,0 +1,8 @@
+{
+  "source": "https://overpass-api.de/api/interpreter",
+  "buildings": 1008,
+  "roads": 1986,
+  "elements": 3861,
+  "license": "ODbL 1.0",
+  "attribution": "\u00a9 OpenStreetMap contributors"
+}
