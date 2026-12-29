@@ -31,16 +31,23 @@ from functools import lru_cache
 sample_height=lru_cache(maxsize=200000)(sample_height)
 import random
 rng=random.Random(42)
+vertex_ids={}
 def face(coords):
     global idx
-    for x,y,z in coords: f.write(f"v {x:.3f} {z+sample_height(x,y):.3f} {-y:.3f}\n")
+    ids=[]
+    for x,y,z in coords:
+        key=(round(x,3),round(z+sample_height(x,y),3),round(-y,3))
+        if key not in vertex_ids:
+            vertex_ids[key]=len(vertex_ids)+1
+            f.write("v %.3f %.3f %.3f\n"%key)
+        ids.append(vertex_ids[key])
     x0,y0,z0=coords[0]
     dx,dy=coords[1][0]-x0,coords[1][1]-y0
     length=max(math.hypot(dx,dy),1e-6)
     for x,y,z in coords:
         u,v=(((x-x0)*dx+(y-y0)*dy)/length,z) if current.startswith("wall") else (x,y)
         f.write(f"vt {u/4:.6f} {v/4:.6f}\n")
-    f.write("f "+" ".join(f"{i}/{i}" for i in range(idx+1,idx+len(coords)+1))+"\n");idx+=len(coords)
+    f.write("f "+" ".join(f"{v}/{i}" for v,i in zip(ids,range(idx+1,idx+len(coords)+1)))+"\n");idx+=len(coords)
 def surface(p,z):
     for t in triangulate(p):
         if p.covers(t): face([(x,y,z) for x,y in list(t.exterior.coords)[:-1]])
@@ -129,6 +136,10 @@ for e in elements:
                 offset=line.parallel_offset(w/2+.9,side)
                 for p in polygons(offset.buffer(.9,cap_style=2,join_style=2)):road_surface(p,.24)
                 stats["tagged_sidewalks" if tagged else "inferred_sidewalks"]+=1
+                mat("curb")
+                edge=line.parallel_offset(w/2+.08,side)
+                for q in polygons(edge.buffer(.08,cap_style=2,join_style=2)):road_surface(q,.25)
+                stats["curb_segments"]+=1
 from shapely import contains_xy
 from shapely.ops import unary_union
 obstacles=[]
@@ -172,7 +183,10 @@ with (out/"district.mtl").open("a") as m:
 with (out/"district.mtl").open("a") as m:
     for name,color in [("wall_beige",".72 .62 .46"),("wall_gray",".53 .55 .57"),("wall_brick",".48 .25 .18")]:
         m.write(f"newmtl {name}\nKd {color}\nPr .85\nmap_Pr textures/wall_roughness.png\nnorm textures/wall_normal.png\n")
-stats["vertices"]=idx
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl curb\nKd .45 .45 .43\nPr .9\n")
+stats["face_corners"]=idx
+stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
 print(stats)
