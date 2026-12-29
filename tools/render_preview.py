@@ -13,6 +13,12 @@ for m in bpy.data.materials:
         bs=next(n for n in m.node_tree.nodes if n.type=="BSDF_PRINCIPLED")
         bs.inputs["Roughness"].default_value=.22
         bs.inputs["IOR"].default_value=1.46
+    if name.startswith("wall") and name!="wall":
+        m.use_nodes=True
+        nodes=m.node_tree.nodes;links=m.node_tree.links
+        bs=next(n for n in nodes if n.type=="BSDF_PRINCIPLED")
+        tex=nodes.new("ShaderNodeTexImage");tex.image=bpy.data.images.load(str(p/"textures"/"wall_normal.png"),check_existing=True);tex.image.colorspace_settings.name="Non-Color"
+        normal=nodes.new("ShaderNodeNormalMap");normal.inputs["Strength"].default_value=.45;links.new(tex.outputs["Color"],normal.inputs["Color"]);links.new(normal.outputs["Normal"],bs.inputs["Normal"])
     if name not in ("wall","roof","walk","asphalt"):continue
     m.use_nodes=True
     nodes=m.node_tree.nodes;links=m.node_tree.links
@@ -80,3 +86,24 @@ if driver.exists():
     assert spread>.015,"Blank driver render"
 else:
     raise RuntimeError("No suitable driver road")
+
+# Individual address views, using the same real-world coordinate system as the district.
+views=json.loads((p/"address-views.json").read_text())
+(p/"addresses").mkdir(exist_ok=True)
+results=[]
+for v in views:
+    x,y,z=v["center"];h=v["height"];span=v["span"]
+    target=Vector((x,y,z+h*.48))
+    cam.location=target+Vector((span*.85,-span*1.25,span*.38))
+    cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler()
+    cam.data.type="ORTHO";cam.data.ortho_scale=span*1.6;cam.data.clip_end=3000
+    scene.render.resolution_x=1200;scene.render.resolution_y=1000;scene.cycles.samples=32
+    path=p/"addresses"/(str(v["id"])+".png");scene.render.filepath=str(path)
+    bpy.ops.render.render(write_still=True)
+    im=bpy.data.images.load(str(path),check_existing=False)
+    a=array("f",[0])*len(im.pixels);im.pixels.foreach_get(a)
+    spread=max(statistics.pstdev(a[c::64]) for c in range(3))
+    bpy.data.images.remove(im)
+    results.append({**v,"file":str(path.relative_to(p)),"rgb_std":spread})
+    assert spread>.015,"Blank address render"
+(p/"address-render-report.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
