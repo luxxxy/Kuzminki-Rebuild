@@ -172,7 +172,10 @@ for e in elements:
                 stats["tagged_sidewalks" if tagged else "inferred_sidewalks"]+=1
                 mat("curb")
                 edge=line.parallel_offset(w/2+.08,side)
-                for q in polygons(edge.buffer(.08,cap_style=2,join_style=2)):road_surface(q,.25)
+                for q in polygons(edge.buffer(.08,cap_style=2,join_style=2)):
+                    road_surface(q,.28)
+                    for a,b in zip(q.exterior.coords,list(q.exterior.coords)[1:]):
+                        face([(*a,.12),(*b,.12),(*b,.28),(*a,.28)])
                 stats["curb_segments"]+=1
 from shapely import contains_xy
 from shapely.ops import unary_union
@@ -202,10 +205,12 @@ for (x,y),mapped in trees:
         u=(x+.15*math.cos(a),y+.15*math.sin(a));v=(x+.15*math.cos(b),y+.15*math.sin(b))
         face([(*u,0),(*v,0),(*v,3),(*u,3)])
     mat("leaf")
-    for k in range(8):
-        a,b=k*math.tau/8,(k+1)*math.tau/8
-        u=(x+2*math.cos(a),y+2*math.sin(a),4);v=(x+2*math.cos(b),y+2*math.sin(b),4)
-        face([u,v,(x,y,7)]);face([v,u,(x,y,2)])
+    for cluster in range(5):
+        cx=x+rng.uniform(-1.3,1.3);cy=y+rng.uniform(-1.3,1.3);cz=rng.uniform(4.0,6.0);rad=rng.uniform(1.0,1.9)
+        for k in range(10):
+            a,b=k*math.tau/10,(k+1)*math.tau/10
+            u=(cx+rad*math.cos(a),cy+rad*math.sin(a),cz);v=(cx+rad*math.cos(b),cy+rad*math.sin(b),cz)
+            face([u,v,(cx,cy,cz+rad)]);face([v,u,(cx,cy,cz-rad)])
     stats["mapped_trees" if mapped else "inferred_trees"]+=1
 roads=[(LineString([xy(v) for v in e["geometry"]]),widths.get(e["tags"]["highway"],5)) for e in elements if e.get("type")=="way" and len(e.get("geometry",[]))>1 and e.get("tags",{}).get("highway") in ("primary","secondary","tertiary","residential")]
 from shapely.geometry import Point
