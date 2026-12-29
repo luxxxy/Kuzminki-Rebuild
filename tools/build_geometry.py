@@ -91,7 +91,12 @@ for e in elements:
         h=max(h,base+1)
         for p in polygons(e["_shape"] if "_shape" in e else Polygon(pts).buffer(0)):
             p=orient(p,sign=1)
+            detail=math.dist(p.centroid.coords[0],xy({"lon":37.769496,"lat":55.710122}))<350
             mat("roof");surface(p,h)
+            if detail:
+                for a,b in zip(p.exterior.coords,list(p.exterior.coords)[1:]):
+                    mat("parapet");face([(*a,h),(*b,h),(*b,h+.45),(*a,h+.45)])
+                    stats["parapet_edges"]+=1
             hero=e["id"]==1291240900
             series=e["id"] in (56013561,620857834,56141006)
             mat("wall_reno30" if hero else "wall_panel" if series else ["wall","wall_beige","wall_gray","wall_brick"][e["id"]%4])
@@ -104,8 +109,9 @@ for e in elements:
                 if length<3:continue
                 if t.get("building") in ("garages","service","shed"):continue
                 dx,dy=(b[0]-a[0])/length,(b[1]-a[1])/length
-                for k in range(1,max(1,int(length/3))+1):
-                    d=k*length/(max(1,int(length/3))+1)
+                pitch=3 if detail else 4.5
+                for k in range(1,max(1,int(length/pitch))+1):
+                    d=k*length/(max(1,int(length/pitch))+1)
                     x,y=a[0]+dx*d+dy*.05,a[1]+dy*d-dx*.05
                     for floor in range(int(base/3),int(h/3)):
                         z=floor*3+1
@@ -119,11 +125,26 @@ for e in elements:
                             for u0,u1,v0,v1 in [(-.72,-.65,0,1.3),(.65,.72,0,1.3),(-.72,.72,-.07,0),(-.72,.72,1.3,1.37),(-.025,.025,0,1.3)]:
                                 face([(x+dx*u+dy*.025,y+dy*u-dx*.025,z+v) for u,v in [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]])
                             stats["window_frames"]+=1
+                        if series and detail and floor>0 and k%3==1 and length>7:
+                            def balcony_pt(u,v,w):return (x+dx*u+dy*v,y+dy*u-dx*v,z+w)
+                            mat("balcony_slab")
+                            face([balcony_pt(u,v,-.22) for u,v in [(-.95,0),(.95,0),(.95,1.05),(-.95,1.05)]])
+                            mat("balcony_rail")
+                            for u,v,U,V in [(-.95,0,-.95,1.05),(-.95,1.05,.95,1.05),(.95,1.05,.95,0)]:
+                                face([balcony_pt(u,v,-.22),balcony_pt(U,V,-.22),balcony_pt(U,V,.78),balcony_pt(u,v,.78)])
+                            stats["estimated_balconies"]+=1
                         if hero:
                             mat("ac_cage")
                             cx,cy=x+dx*.94,y+dy*.94
                             face([(cx-dx*.32,cy-dy*.32,z-.65),(cx+dx*.32,cy+dy*.32,z-.65),(cx+dx*.32,cy+dy*.32,z-.12),(cx-dx*.32,cy-dy*.32,z-.12)])
                             stats["ac_panels"]+=1
+                if detail and not hero and length>10 and t.get("building") in ("apartments","residential","yes"):
+                    mat("entry_door")
+                    d=length/2
+                    face([(a[0]+dx*(d+u)+dy*.07,a[1]+dy*(d+u)-dx*.07,z) for u,z in [(-.7,.1),(.7,.1),(.7,2.4),(-.7,2.4)]])
+                    mat("balcony_slab")
+                    face([(a[0]+dx*(d+u)+dy*v,a[1]+dy*(d+u)-dx*v,2.6) for u,v in [(-1.1,0),(1.1,0),(1.1,1.4),(-1.1,1.4)]])
+                    stats["estimated_entry_canopies"]+=1
                 if hero:
                     def panel(d0,d1,z0,z1,offset,material):
                         mat(material)
@@ -262,6 +283,8 @@ with (out/"district.mtl").open("a") as m:
     m.write("newmtl wall_panel\nKd .68 .66 .59\nPr .9\nnewmtl panel_joint\nKd .32 .32 .30\nPr .9\n")
 with (out/"district.mtl").open("a") as m:
     m.write("newmtl frame\nKd .22 .19 .16\nPr .65\n")
+with (out/"district.mtl").open("a") as m:
+    m.write("newmtl parapet\nKd .45 .43 .40\nnewmtl balcony_slab\nKd .55 .53 .49\nnewmtl balcony_rail\nKd .38 .42 .43\n")
 stats["vertices"]=len(vertex_ids)
 (out/"report.json").write_text(json.dumps(dict(stats),indent=2))
 (out/"LICENSE-data.txt").write_text("© OpenStreetMap contributors; ODbL 1.0; https://www.openstreetmap.org/copyright\n")
