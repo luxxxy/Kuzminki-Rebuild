@@ -27,7 +27,8 @@ jobs:
       - run: python tools/build_terrain.py
       - run: python tools/build_geometry.py
       - run: python tools/build_materials.py
-      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+      - run: blender -b --python-exit-code 1 --python-expr "import numpy; print(numpy.__version__)"
       - run: blender -b -t 4 --python-exit-code 1 --python tools/render_preview.py
       - run: blender -b -t 4 --python-exit-code 1 --python tools/export_game.py
       - uses: actions/upload-artifact@v4
