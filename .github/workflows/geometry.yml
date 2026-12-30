@@ -9,6 +9,9 @@ on:
       - 'tools/build_materials.py'
       - 'tools/render_preview.py'
       - 'tools/export_game.py'
+concurrency:
+  group: geometry-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   mesh:
     runs-on: ubuntu-latest
@@ -30,7 +33,32 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - run: blender -b --python-exit-code 1 --python-expr "import numpy; print(numpy.__version__)"
       - run: blender -b -t 4 --python-exit-code 1 --python tools/render_preview.py
+      - name: Validate preview images
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          files = list(Path('generated').rglob('*.png'))
+          assert Path('generated/driver-preview.png').is_file(), 'Missing driver preview'
+          for p in files:
+              with Image.open(p) as im:
+                  im.verify()
+          print(f'Validated {len(files)} PNG files')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: district-previews
+          path: |
+            generated/*.png
+            generated/addresses/**/*.png
+            generated/**/*.json
+          if-no-files-found: error
       - run: blender -b -t 4 --python-exit-code 1 --python tools/export_game.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-manifest
+          path: generated/game/manifest.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
