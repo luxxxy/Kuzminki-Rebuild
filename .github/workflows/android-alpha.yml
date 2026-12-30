@@ -1,0 +1,68 @@
+name: Android Alpha
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'game/**'
+      - 'tools/pack_mobile.py'
+      - '.github/workflows/android-alpha.yml'
+concurrency:
+  group: android-alpha-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kuzminki-geodata
+          run-id: 52618511336
+          github-token: ${{ github.token }}
+          path: data
+      - run: pip install numpy shapely pyproj pillow
+      - run: python tools/build_terrain.py && python tools/build_geometry.py && python tools/build_materials.py
+      - run: python tools/pack_mobile.py generated game/world
+      - run: python tools/verify_mobile.py game/world
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Godot and export templates
+        run: |
+          version=4.4.1
+          wget -q https://github.com/godotengine/godot/releases/download/${version}-stable/Godot_v${version}-stable_linux.x86_64.zip -O /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp
+          sudo install /tmp/Godot_v${version}-stable_linux.x86_64 /usr/local/bin/godot
+          wget -q https://github.com/godotengine/godot/releases/download/${version}-stable/Godot_v${version}-stable_export_templates.tpz -O /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/export
+          mkdir -p ~/.local/share/godot/export_templates/${version}.stable ~/.config/godot ~/.android
+          cp -a /tmp/export/templates/. ~/.local/share/godot/export_templates/${version}.stable/
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
+      - name: Import and smoke test
+        run: |
+          godot --headless --path game --editor --import
+          timeout 180 godot --headless --path game --rendering-method gl_compatibility -- --smoke | tee smoke.log
+          grep KUZMINKI_SMOKE smoke.log
+        shell: bash
+      - name: Export and validate APK
+        run: |
+          godot --headless --path game --export-debug "Android ARM64" "$PWD/Kuzminki-Rebuild-0.1-alpha.apk"
+          test -s Kuzminki-Rebuild-0.1-alpha.apk
+          unzip -l Kuzminki-Rebuild-0.1-alpha.apk | grep 'lib/arm64-v8a/libgodot_android.so'
+          ! unzip -l Kuzminki-Rebuild-0.1-alpha.apk | grep -E 'lib/(armeabi-v7a|x86|x86_64)/'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose Kuzminki-Rebuild-0.1-alpha.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kuzminki-Rebuild-0.1-alpha-arm64
+          path: |
+            Kuzminki-Rebuild-0.1-alpha.apk
+            smoke.log
+            game/world/manifest.json
+          if-no-files-found: error
